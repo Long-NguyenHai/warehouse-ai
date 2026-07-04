@@ -1,0 +1,15 @@
+# Python dependencies for warehouse-ai
+openai
+google-genai
+
+python-dotenv
+
+rich
+
+pydantic
+
+fastapi
+
+uvicorn
+
+requests

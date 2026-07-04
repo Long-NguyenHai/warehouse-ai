@@ -1,0 +1,1 @@
+"""WarehouseMind scene assets and scene specifications live here."""

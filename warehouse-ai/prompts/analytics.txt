@@ -1,0 +1,17 @@
+Implement Analytics Agent.
+
+Collect
+
+Robot Performance
+
+Travel Distance
+
+Battery
+
+Orders
+
+Shelf Heatmap
+
+Generate Dashboard API.
+
+Explain database schema.

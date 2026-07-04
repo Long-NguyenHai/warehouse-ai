@@ -1,0 +1,15 @@
+Implement Supervisor Agent.
+
+Responsibilities
+
+Monitor every agent.
+
+Retry failed tasks.
+
+Reassign robot.
+
+Monitor battery.
+
+Monitor deadlock.
+
+Generate architecture.

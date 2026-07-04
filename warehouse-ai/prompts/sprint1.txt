@@ -1,0 +1,27 @@
+Sprint 1
+
+Goal
+
+Implement the AI Engine.
+
+Requirements
+
+Support
+
+OpenAI
+
+Gemini
+
+Ollama
+
+Design an abstract interface.
+
+Every provider must inherit from BaseLLM.
+
+Use Strategy Pattern.
+
+The rest of the project must never know which model is used.
+
+Generate complete files.
+
+Explain every design choice.

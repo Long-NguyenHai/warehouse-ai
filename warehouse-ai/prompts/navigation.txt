@@ -1,0 +1,17 @@
+Implement Navigation Agent.
+
+Robot receives
+
+Goal Position
+
+Generate
+
+A*
+
+Waypoint List
+
+Obstacle Avoidance
+
+ROS2 compatibility
+
+Return complete code.

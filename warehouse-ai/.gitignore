@@ -1,0 +1,73 @@
+# ==============================
+# Môi trường ảo (Virtual Environment)
+# ==============================
+.warehouse-ai/
+venv/
+env/
+.env_folder/
+
+# ==============================
+# Python & Compiled files
+# ==============================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# ==============================
+# Biến môi trường & Bảo mật
+# ==============================
+.env
+.env.local
+.env.*
+*.pem
+secrets.json
+
+# ==============================
+# Jupyter Notebook
+# ==============================
+.ipynb_checkpoints/
+
+# ==============================
+# AI / Machine Learning (Data & Models)
+# ==============================
+# Bỏ comment (xóa dấu #) các dòng dưới nếu bạn không muốn push data/model lên git
+# data/
+# models/
+# *.csv
+# *.dat
+# *.h5
+# *.pt
+# *.pth
+# *.pkl
+# *.onnx
+
+# ==============================
+# IDE / Code Editor
+# ==============================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ==============================
+# Hệ điều hành (OS)
+# ==============================
+.DS_Store
+Thumbs.db

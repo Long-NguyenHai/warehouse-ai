@@ -1,0 +1,23 @@
+Convert WarehouseMind into a Multi-Agent AI System.
+
+Agents
+
+Planner
+
+Robot
+
+Vision
+
+Analytics
+
+Supervisor
+
+Communication
+
+Message Queue
+
+Task Queue
+
+Event Bus
+
+Explain architecture.

@@ -1,0 +1,25 @@
+Implement Vision Agent.
+
+Requirements
+
+YOLO
+
+SAM2
+
+OCR
+
+Barcode
+
+QR
+
+Object Detection
+
+Output
+
+Detected Item
+
+Confidence
+
+Bounding Box
+
+Explain future migration to real camera.

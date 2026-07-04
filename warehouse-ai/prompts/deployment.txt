@@ -1,0 +1,21 @@
+Prepare WarehouseMind for production.
+
+Docker
+
+FastAPI
+
+Nginx
+
+PostgreSQL
+
+Redis
+
+Celery
+
+Web Dashboard
+
+CI/CD
+
+GitHub Actions
+
+Generate deployment architecture.

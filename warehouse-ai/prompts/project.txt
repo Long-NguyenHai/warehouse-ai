@@ -1,0 +1,25 @@
+You are the Lead Software Architect.
+
+Design the complete software architecture for WarehouseMind.
+
+The architecture must support:
+
+- AI Agents
+- Isaac Sim
+- Robot Controller
+- Inventory
+- Orders
+- FastAPI
+- Web Dashboard
+- PostgreSQL
+- SQLite for development
+- ROS2
+- Digital Twin
+
+Return:
+
+- folder structure
+- dependency graph
+- module responsibility
+- class diagram
+- future roadmap

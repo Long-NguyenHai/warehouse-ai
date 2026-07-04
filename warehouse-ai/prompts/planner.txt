@@ -1,0 +1,27 @@
+Implement Planner Agent.
+
+Planner receives
+
+Order
+
+↓
+
+Inventory
+
+↓
+
+Robot Status
+
+↓
+
+Warehouse Layout
+
+Planner outputs
+
+Task List
+
+Never control robots directly.
+
+Planner only plans.
+
+Explain planning algorithm.

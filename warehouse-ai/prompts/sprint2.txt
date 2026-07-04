@@ -1,0 +1,35 @@
+Sprint 2
+
+Goal
+
+Create the Isaac Bridge.
+
+Requirements
+
+The Isaac Bridge must hide every Isaac API.
+
+The rest of the project must never directly call Isaac APIs.
+
+Design
+
+SceneBuilder
+
+AssetManager
+
+RobotSpawner
+
+PhysicsManager
+
+CameraManager
+
+LightingManager
+
+Return
+
+folder structure
+
+complete code
+
+comments
+
+architecture explanation

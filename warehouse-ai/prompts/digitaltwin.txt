@@ -1,0 +1,17 @@
+Implement Warehouse Digital Twin.
+
+Synchronize
+
+Inventory
+
+Robot Position
+
+Camera
+
+Warehouse Layout
+
+Isaac Sim
+
+Future Real Robot
+
+Design event-driven architecture.

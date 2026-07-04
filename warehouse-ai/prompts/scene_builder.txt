@@ -1,0 +1,26 @@
+Implement Scene Builder.
+
+Scene Builder receives JSON.
+
+Never receives plain text.
+
+Example
+
+{
+    "floor":{
+        "width":20,
+        "length":20
+    },
+    "robots":[
+        {
+            "type":"nova_carter",
+            "position":[0,0,0]
+        }
+    ],
+    "shelves":10,
+    "boxes":20
+}
+
+Generate Isaac Sim code.
+
+Follow official Isaac Sim 6.0 API.
