@@ -13,3 +13,10 @@ fastapi
 uvicorn
 
 requests
+
+# Dashboard & Visualization
+streamlit
+matplotlib
+plotly
+numpy
+pandas
