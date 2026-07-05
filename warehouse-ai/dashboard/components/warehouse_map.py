@@ -1,152 +1,216 @@
-"""Warehouse 2D map visualization component using matplotlib."""
+"""2D warehouse floor plan visualization for the standalone simulation."""
 
 from __future__ import annotations
 
-import matplotlib.pyplot as plt
-import matplotlib.patches as patches
-import numpy as np
-from matplotlib.figure import Figure
+from typing import Sequence
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+import plotly.graph_objects as go
 
-from simulator.warehouse_model import WarehouseModel, RobotState
+from simulator.robot_workflow import WorkflowState
+from simulator.scene_config import WarehouseSceneConfig
 
 
-# Robot status → color mapping
-_STATUS_COLORS = {
-    "idle": "#6366f1",      # indigo
-    "moving": "#22c55e",    # green
-    "picking": "#f59e0b",   # amber
-    "charging": "#3b82f6",  # blue
-    "error": "#ef4444",     # red
-}
-
-_STATUS_MARKERS = {
-    "idle": "s",
-    "moving": "^",
-    "picking": "D",
-    "charging": "o",
-    "error": "X",
-}
+_ROOM_TEMPLATE = dict(
+    paper_bgcolor="#020617",
+    plot_bgcolor="#0f172a",
+    font=dict(color="#e2e8f0", family="Inter, Segoe UI, sans-serif"),
+    margin=dict(l=10, r=10, t=55, b=10),
+    legend=dict(
+        bgcolor="rgba(15, 23, 42, 0.88)",
+        bordercolor="rgba(51, 65, 85, 0.8)",
+        borderwidth=1,
+        font=dict(color="#e2e8f0", size=11),
+    ),
+)
 
 
-def render_warehouse_map(warehouse: WarehouseModel, path_points: list[tuple[float, float]] | None = None) -> Figure:
-    """Render a 2D bird's-eye view of the warehouse.
+def render_warehouse_map(
+    scene: WarehouseSceneConfig,
+    state: WorkflowState,
+    trail: Sequence[tuple[float, float]] | None = None,
+) -> go.Figure:
+    """Render a 2D bird's-eye view of the room, shelves, robot trail and target."""
+    fig = go.Figure()
 
-    Shows zones, shelves, robot positions, and optional navigation path.
-    """
-    fig, ax = plt.subplots(1, 1, figsize=(12, 7))
-    fig.patch.set_facecolor("#0f172a")
-    ax.set_facecolor("#1e293b")
+    fig.add_shape(
+        type="rect",
+        x0=0,
+        y0=0,
+        x1=scene.floor.width,
+        y1=scene.floor.length,
+        line=dict(color="#94a3b8", width=3),
+        fillcolor="rgba(15, 23, 42, 0.35)",
+        layer="below",
+    )
 
-    # Draw zones
-    for zone in warehouse.zones:
-        rect = patches.FancyBboxPatch(
-            (zone.top_left.x, zone.top_left.y),
-            zone.width,
-            zone.height,
-            boxstyle="round,pad=0.3",
-            facecolor=zone.color,
-            alpha=0.15,
-            edgecolor=zone.color,
-            linewidth=1.5,
-        )
-        ax.add_patch(rect)
-        ax.text(
-            zone.top_left.x + zone.width / 2,
-            zone.top_left.y + zone.height - 1,
-            zone.name,
-            ha="center",
-            va="top",
-            fontsize=10,
-            fontweight="bold",
-            color=zone.color,
-            alpha=0.8,
+    _add_zones(fig, scene)
+    _add_shelves(fig, scene)
+    _add_stations(fig, scene)
+
+    if trail:
+        xs = [point[0] for point in trail]
+        ys = [point[1] for point in trail]
+        fig.add_trace(
+            go.Scatter(
+                x=xs,
+                y=ys,
+                mode="lines+markers",
+                line=dict(color="#c084fc", width=3),
+                marker=dict(size=6, color="#c084fc"),
+                name="Robot Trail",
+            )
         )
 
-    # Draw shelves
-    for shelf in warehouse.shelves:
-        fill_ratio = shelf.current_load / max(shelf.capacity, 1)
-        shelf_color = "#64748b" if fill_ratio < 0.5 else "#f59e0b" if fill_ratio < 0.8 else "#ef4444"
-        rect = patches.Rectangle(
-            (shelf.position.x - 0.4, shelf.position.y - 0.8),
-            0.8,
-            1.6,
-            facecolor=shelf_color,
-            alpha=0.6,
-            edgecolor="#94a3b8",
-            linewidth=0.5,
+    robot_x, robot_y, _ = state.position
+    target_x, target_y, _ = state.target_position
+    fig.add_trace(
+        go.Scatter(
+            x=[robot_x],
+            y=[robot_y],
+            mode="markers+text",
+            marker=dict(size=18, color="#38bdf8", line=dict(color="#e2e8f0", width=2)),
+            text=[state.phase.value.replace("_", " ").title()],
+            textposition="top center",
+            name="Robot",
         )
-        ax.add_patch(rect)
-        ax.text(
-            shelf.position.x,
-            shelf.position.y,
-            shelf.id.split("-")[1],
-            ha="center",
-            va="center",
-            fontsize=6,
-            color="white",
-            fontweight="bold",
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[target_x],
+            y=[target_y],
+            mode="markers",
+            marker=dict(size=16, color="#f97316", symbol="x", line=dict(color="#f8fafc", width=2)),
+            name="Target",
         )
+    )
 
-    # Draw navigation path
-    if path_points and len(path_points) > 1:
-        xs = [p[0] for p in path_points]
-        ys = [p[1] for p in path_points]
-        ax.plot(xs, ys, "--", color="#a78bfa", linewidth=2, alpha=0.7, zorder=5)
-        ax.scatter(xs[0], ys[0], color="#22c55e", s=80, zorder=6, marker="o", edgecolors="white", linewidths=1.5)
-        ax.scatter(xs[-1], ys[-1], color="#ef4444", s=80, zorder=6, marker="*", edgecolors="white", linewidths=1.5)
+    fig.update_layout(
+        **_ROOM_TEMPLATE,
+        title=dict(
+            text="2D Floor Plan",
+            font=dict(size=18, color="#f8fafc"),
+            x=0.02,
+        ),
+        xaxis=dict(
+            title="X (m)",
+            range=[0, scene.floor.width],
+            gridcolor="rgba(148,163,184,0.18)",
+            zerolinecolor="#475569",
+            constrain="domain",
+        ),
+        yaxis=dict(
+            title="Y (m)",
+            range=[0, scene.floor.length],
+            gridcolor="rgba(148,163,184,0.18)",
+            zerolinecolor="#475569",
+            scaleanchor="x",
+            scaleratio=1,
+        ),
+        height=640,
+        showlegend=True,
+        # THÊM DÒNG NÀY ĐỂ GIỮ NGUYÊN TRẠNG THÁI ZOOM/PAN CỦA MAP 2D
+        uirevision="warehouse_2d_view_constant",
+    )
 
-    # Draw robots
-    for robot in warehouse.robots:
-        color = _STATUS_COLORS.get(robot.status, "#94a3b8")
-        marker = _STATUS_MARKERS.get(robot.status, "o")
-        ax.scatter(
-            robot.position.x,
-            robot.position.y,
-            color=color,
-            s=200,
-            marker=marker,
-            edgecolors="white",
-            linewidths=2,
-            zorder=10,
-        )
-        ax.annotate(
-            f"{robot.name}\n🔋{robot.battery:.0f}%",
-            (robot.position.x, robot.position.y),
-            textcoords="offset points",
-            xytext=(0, 18),
-            ha="center",
-            fontsize=7,
-            color="white",
-            fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.3", facecolor=color, alpha=0.7, edgecolor="none"),
-        )
-
-    # Grid and labels
-    ax.set_xlim(-1, warehouse.floor_width + 1)
-    ax.set_ylim(-1, warehouse.floor_length + 1)
-    ax.set_aspect("equal")
-    ax.grid(True, alpha=0.1, color="white")
-    ax.set_xlabel("X (meters)", color="#94a3b8", fontsize=10)
-    ax.set_ylabel("Y (meters)", color="#94a3b8", fontsize=10)
-    ax.set_title("🏭 Warehouse Digital Twin — Live Floor Plan", color="white", fontsize=14, fontweight="bold", pad=15)
-    ax.tick_params(colors="#64748b")
-
-    for spine in ax.spines.values():
-        spine.set_color("#334155")
-
-    # Legend
-    legend_elements = []
-    for status, color in _STATUS_COLORS.items():
-        legend_elements.append(
-            plt.Line2D([0], [0], marker=_STATUS_MARKERS[status], color="w", markerfacecolor=color,
-                       markersize=10, label=status.capitalize(), linestyle="None")
-        )
-    ax.legend(handles=legend_elements, loc="lower right", fontsize=8,
-              facecolor="#1e293b", edgecolor="#334155", labelcolor="white")
-
-    plt.tight_layout()
+    fig.add_annotation(
+        x=state.position[0] + 1.0,
+        y=state.position[1] + 0.7,
+        text=f"Phase: {state.phase.value.replace('_', ' ').title()}",
+        font=dict(color="#f8fafc", size=11),
+        bgcolor="rgba(15, 23, 42, 0.88)",
+        bordercolor="#334155",
+        borderwidth=1,
+        showarrow=False,
+    )
     return fig
+
+def _add_zones(fig: go.Figure, scene: WarehouseSceneConfig) -> None:
+    for zone in scene.zones:
+        x_min, y_min, x_max, y_max = zone.bounds
+        zone_color = _plotly_color(zone.color)
+        fig.add_shape(
+            type="rect",
+            x0=x_min,
+            y0=y_min,
+            x1=x_max,
+            y1=y_max,
+            line=dict(color=zone_color, width=1.5),
+            fillcolor=_rgba(zone.color, 0.14),
+            layer="below",
+        )
+        fig.add_annotation(
+            x=(x_min + x_max) / 2.0,
+            y=y_max - 0.65,
+            text=zone.name,
+            showarrow=False,
+            font=dict(color=zone_color, size=11),
+            bgcolor="rgba(2, 6, 23, 0.55)",
+        )
+
+
+def _add_shelves(fig: go.Figure, scene: WarehouseSceneConfig) -> None:
+    for shelf in scene.shelves:
+        x, y, _ = shelf.position
+        dx, dy, _ = shelf.size
+        fig.add_shape(
+            type="rect",
+            x0=x - dx / 2.0,
+            y0=y - dy / 2.0,
+            x1=x + dx / 2.0,
+            y1=y + dy / 2.0,
+            line=dict(color="#94a3b8", width=1),
+            fillcolor="rgba(71,85,105,0.92)",
+            layer="above",
+        )
+        fig.add_annotation(
+            x=x,
+            y=y,
+            text=shelf.id,
+            showarrow=False,
+            font=dict(color="#f8fafc", size=9),
+        )
+
+
+def _add_stations(fig: go.Figure, scene: WarehouseSceneConfig) -> None:
+    stations = [
+        (scene.packing_station, "Packing", "#f59e0b"),
+        (scene.labeling_station, "Labeling", "#8b5cf6"),
+        (scene.shipping_area, "Shipping", "#ef4444"),
+    ]
+    for position, label, color in stations:
+        fig.add_trace(
+            go.Scatter(
+                x=[position[0]],
+                y=[position[1]],
+                mode="markers+text",
+                marker=dict(size=14, color=color, symbol="square"),
+                text=[label],
+                textposition="bottom center",
+                name=label,
+            )
+        )
+
+
+def _rgba(color: tuple[float, float, float] | str, alpha: float) -> str:
+    red, green, blue = _rgb_components(color)
+    return f"rgba({red}, {green}, {blue}, {alpha})"
+
+
+def _plotly_color(color: tuple[float, float, float] | str) -> str:
+    red, green, blue = _rgb_components(color)
+    return f"rgb({red}, {green}, {blue})"
+
+
+def _rgb_components(color: tuple[float, float, float] | str) -> tuple[int, int, int]:
+    if isinstance(color, tuple):
+        values = tuple(float(component) for component in color)
+        if max(values) <= 1.0:
+            return tuple(max(0, min(255, round(component * 255))) for component in values)
+        return tuple(max(0, min(255, round(component))) for component in values)
+
+    value = color.lstrip("#")
+    if len(value) == 3:
+        value = "".join(character * 2 for character in value)
+    if len(value) != 6:
+        raise ValueError(f"Unsupported color format: {color!r}")
+    return tuple(int(value[index:index + 2], 16) for index in (0, 2, 4))

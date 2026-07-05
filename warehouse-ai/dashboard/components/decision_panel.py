@@ -117,3 +117,30 @@ def generate_planner_tasks(warehouse: WarehouseModel) -> list[dict]:
             task_id += 1
 
     return tasks
+
+
+def render_event_timeline(events: list[str]) -> str:
+    """Render a compact event timeline for the workflow monitor."""
+    if not events:
+        return (
+            '<div style="color:#94a3b8;font-size:0.9rem;padding:0.65rem 0.25rem;">'
+            "No workflow events yet."
+            "</div>"
+        )
+
+    items = []
+    for index, event in enumerate(reversed(events[-12:]), start=1):
+        items.append(
+            f'<div style="display:flex;gap:0.65rem;align-items:flex-start;'
+            f'padding:0.45rem 0;border-bottom:1px solid rgba(51,65,85,0.35);">'
+            f'<div style="width:22px;height:22px;border-radius:999px;background:rgba(56,189,248,0.16);'
+            f'color:#38bdf8;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;">{index}</div>'
+            f'<div style="color:#e2e8f0;font-size:0.88rem;line-height:1.35;">{event}</div>'
+            f'</div>'
+        )
+
+    return (
+        '<div style="display:flex;flex-direction:column;gap:0.1rem;">'
+        + "".join(items)
+        + "</div>"
+    )

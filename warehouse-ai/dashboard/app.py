@@ -1,370 +1,295 @@
-"""
-WarehouseMind Digital Twin — Real-time Dashboard
-=================================================
-Streamlit-based visualization for the Warehouse AI Digital Twin prototype.
-
-Run with:
-    cd warehouse-ai
-    streamlit run dashboard/app.py
-"""
+"""Standalone warehouse workflow dashboard with synchronized 2D and 3D views."""
 
 from __future__ import annotations
 
+import math
 import sys
-import os
-import time
-
-# Ensure project root is on sys.path so local imports work
-_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, _PROJECT_ROOT)
+from pathlib import Path
 
 import streamlit as st
-import pandas as pd
 
-from simulator.warehouse_model import WarehouseModel
-from simulator.sensor_simulator import SensorSimulator
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from dashboard.components.decision_panel import render_event_timeline
+from dashboard.components.warehouse_3d import render_warehouse_3d
 from dashboard.components.warehouse_map import render_warehouse_map
-from dashboard.components.sensor_charts import (
-    render_robot_battery_chart,
-    render_temperature_gauge,
-    render_environment_cards,
-    render_sensor_history,
-)
-from dashboard.components.decision_panel import (
-    run_supervisor_evaluation,
-    run_navigation,
-    format_supervisor_report,
-    generate_planner_tasks,
-)
+from dashboard.components.workflow_panel import render_workflow_panel
+from simulator.robot_workflow import RobotPhase, SimulationEngine, WorkflowOrder, WorkflowState
+from simulator.scene_config import WarehouseSceneConfig, load_scene_config
 
-# ─── Page Configuration ──────────────────────────────────────────────────────
+
+SCENE_PATH = PROJECT_ROOT / "scenes" / "warehouse_scene.json"
+
 
 st.set_page_config(
-    page_title="WarehouseMind Digital Twin",
+    page_title="WarehouseMind — Workflow Monitor",
     page_icon="🏭",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# ─── Custom CSS ───────────────────────────────────────────────────────────────
-
-st.markdown("""
+st.markdown(
+    """
 <style>
-    /* Dark theme enhancements */
-    .stApp { background-color: #0f172a; }
-    .stSidebar { background-color: #1e293b; }
-
-    /* Metric cards */
-    [data-testid="stMetricValue"] { font-size: 1.4rem; }
-    [data-testid="stMetricDelta"] { font-size: 0.8rem; }
-
-    /* Header styling */
-    .main-header {
-        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-        border: 1px solid #334155;
-        border-radius: 12px;
-        padding: 1.2rem 1.5rem;
+    .stApp {
+        background:
+            radial-gradient(circle at top left, rgba(14, 165, 233, 0.15), transparent 28%),
+            radial-gradient(circle at top right, rgba(244, 114, 182, 0.12), transparent 22%),
+            linear-gradient(180deg, #020617 0%, #0f172a 38%, #111827 100%);
+        color: #e2e8f0;
+    }
+    .main-title {
+        padding: 1.1rem 1.2rem;
+        border: 1px solid rgba(51, 65, 85, 0.95);
+        border-radius: 22px;
+        background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.82));
+        box-shadow: 0 24px 90px rgba(2, 6, 23, 0.28);
         margin-bottom: 1rem;
     }
-    .main-header h1 {
-        color: #f1f5f9;
+    .main-title h1 {
         margin: 0;
-        font-size: 1.6rem;
+        font-size: 1.8rem;
+        color: #f8fafc;
     }
-    .main-header p {
+    .main-title p {
+        margin: 0.35rem 0 0 0;
         color: #94a3b8;
-        margin: 0.3rem 0 0 0;
-        font-size: 0.9rem;
+        font-size: 0.94rem;
     }
-
-    /* Status badge */
-    .status-badge {
-        display: inline-block;
-        padding: 0.2rem 0.6rem;
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        font-weight: 600;
+    .panel-shell {
+        border: 1px solid rgba(51, 65, 85, 0.85);
+        border-radius: 18px;
+        background: rgba(15, 23, 42, 0.72);
+        padding: 0.75rem;
+        box-shadow: 0 18px 70px rgba(2, 6, 23, 0.22);
     }
-    .status-online { background: #22c55e20; color: #22c55e; border: 1px solid #22c55e40; }
-    .status-warning { background: #f59e0b20; color: #f59e0b; border: 1px solid #f59e0b40; }
-    .status-error { background: #ef444420; color: #ef4444; border: 1px solid #ef444440; }
-
-    /* Section headers */
-    .section-header {
-        color: #e2e8f0;
-        font-size: 1.1rem;
-        font-weight: 600;
-        border-bottom: 2px solid #334155;
-        padding-bottom: 0.5rem;
-        margin-bottom: 0.8rem;
+    .metric-shell {
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(51, 65, 85, 0.75);
+        border-radius: 16px;
+        padding: 0.8rem 0.95rem;
     }
-
-    /* Event log */
-    .event-log {
-        background: #1e293b;
-        border: 1px solid #334155;
-        border-radius: 8px;
-        padding: 0.8rem;
-        max-height: 200px;
-        overflow-y: auto;
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.8rem;
-        color: #94a3b8;
+    .timeline-shell {
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(51, 65, 85, 0.75);
+        border-radius: 18px;
+        padding: 0.85rem;
     }
-
-    /* Hide Streamlit branding */
+    .stSidebar {
+        background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
+    }
     #MainMenu { visibility: hidden; }
     footer { visibility: hidden; }
 </style>
-""", unsafe_allow_html=True)
-
-# ─── Session State Initialization ────────────────────────────────────────────
-
-if "simulator" not in st.session_state:
-    st.session_state.simulator = SensorSimulator()
-    st.session_state.history = []
-    st.session_state.events_log = []
-    st.session_state.auto_refresh = True
-
-sim: SensorSimulator = st.session_state.simulator
-
-# ─── Sidebar ──────────────────────────────────────────────────────────────────
-
-with st.sidebar:
-    st.markdown("## ⚙️ Controls")
-
-    auto_refresh = st.toggle("🔄 Auto Refresh", value=st.session_state.auto_refresh)
-    st.session_state.auto_refresh = auto_refresh
-
-    refresh_rate = st.slider("Refresh interval (sec)", 1, 10, 2)
-
-    if st.button("▶️ Step Simulation", use_container_width=True, type="primary"):
-        tick = sim.step()
-        st.session_state.history.append({
-            "tick": tick.tick,
-            "avg_battery": sum(r.battery for r in tick.warehouse.robots) / max(len(tick.warehouse.robots), 1),
-            "ambient_temp": tick.warehouse.environment.get("ambient_temperature", 24),
-            "power_kw": tick.warehouse.environment.get("power_consumption_kw", 128),
-        })
-        st.session_state.events_log.extend(tick.events)
-
-    st.divider()
-    st.markdown("## 📊 Status")
-    st.metric("Simulation Tick", sim.tick_count)
-    st.metric("Active Robots", len(sim.warehouse.robots))
-    st.metric("Orders", len(sim.warehouse.orders))
-    st.metric("Shelves", len(sim.warehouse.shelves))
-
-    st.divider()
-    st.markdown("## 🧭 Navigation Test")
-    nav_start_x = st.number_input("Start X", 0.0, 30.0, 3.0, step=1.0)
-    nav_start_y = st.number_input("Start Y", 0.0, 20.0, 10.0, step=1.0)
-    nav_goal_x = st.number_input("Goal X", 0.0, 30.0, 27.0, step=1.0)
-    nav_goal_y = st.number_input("Goal Y", 0.0, 20.0, 10.0, step=1.0)
-
-    st.divider()
-    st.markdown(
-        '<p style="color:#64748b;font-size:0.75rem;text-align:center;">'
-        'WarehouseMind Digital Twin v1.0<br>'
-        'Homework Assignment 1 — Digital Twin Prototype<br>'
-        'Platform: NVIDIA Isaac Sim (bridge layer) + Streamlit'
-        '</p>',
-        unsafe_allow_html=True,
-    )
-
-
-# ─── Main Content ────────────────────────────────────────────────────────────
-
-# Header
-st.markdown(
-    '<div class="main-header">'
-    '<h1>🏭 WarehouseMind — Digital Twin Dashboard</h1>'
-    '<p>Real-time warehouse monitoring • AI-powered decision making • Sensor telemetry</p>'
-    '</div>',
+""",
     unsafe_allow_html=True,
 )
 
-# Run a simulation step for data
-if sim.tick_count == 0 or auto_refresh:
-    tick = sim.step()
-    st.session_state.history.append({
-        "tick": tick.tick,
-        "avg_battery": sum(r.battery for r in tick.warehouse.robots) / max(len(tick.warehouse.robots), 1),
-        "ambient_temp": tick.warehouse.environment.get("ambient_temperature", 24),
-        "power_kw": tick.warehouse.environment.get("power_consumption_kw", 128),
-    })
-    st.session_state.events_log.extend(tick.events)
-    # Keep only last 100 history points
-    st.session_state.history = st.session_state.history[-100:]
-    st.session_state.events_log = st.session_state.events_log[-50:]
 
-warehouse = sim.warehouse
-
-# ─── Row 1: Environment Overview ─────────────────────────────────────────────
-
-st.markdown('<div class="section-header">📡 Environment Sensors</div>', unsafe_allow_html=True)
-st.plotly_chart(render_environment_cards(warehouse), use_container_width=True, key="env_cards")
-
-# ─── Row 2: Warehouse Map + Robot Status ─────────────────────────────────────
-
-col_map, col_status = st.columns([3, 2])
-
-with col_map:
-    st.markdown('<div class="section-header">🗺️ Warehouse Floor Plan</div>', unsafe_allow_html=True)
-
-    # Run navigation
-    nav_plan = run_navigation(
-        (nav_start_x, nav_start_y),
-        (nav_goal_x, nav_goal_y),
-        warehouse,
-    )
-    path_points = nav_plan.waypoints if nav_plan.path_found else None
-
-    fig_map = render_warehouse_map(warehouse, path_points=path_points)
-    st.pyplot(fig_map, use_container_width=True)
-
-    if nav_plan.path_found:
-        st.success(f"✅ Path found: {len(nav_plan.waypoints)} waypoints via {nav_plan.algorithm}")
-    else:
-        st.error("❌ No path found between start and goal")
-
-with col_status:
-    st.markdown('<div class="section-header">🤖 Robot Status</div>', unsafe_allow_html=True)
-
-    for robot in warehouse.robots:
-        status_class = "status-online" if robot.status in ("idle", "moving") else "status-warning" if robot.status == "charging" else "status-error"
-        st.markdown(
-            f'<div style="background:#1e293b;border:1px solid #334155;border-radius:8px;padding:0.8rem;margin-bottom:0.5rem;">'
-            f'<div style="display:flex;justify-content:space-between;align-items:center;">'
-            f'<strong style="color:#f1f5f9;">{robot.name}</strong>'
-            f'<span class="status-badge {status_class}">{robot.status.upper()}</span>'
-            f'</div>'
-            f'<div style="color:#94a3b8;font-size:0.8rem;margin-top:0.4rem;">'
-            f'📍 ({robot.position.x:.1f}, {robot.position.y:.1f}) • '
-            f'🔋 {robot.battery:.1f}% • '
-            f'🌡️ {robot.temperature:.1f}°C • '
-            f'🏃 {robot.speed:.1f} m/s'
-            f'</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-
-    st.markdown('<div class="section-header" style="margin-top:1rem;">📋 Order Queue</div>', unsafe_allow_html=True)
-    for order in warehouse.orders:
-        emoji = "✅" if order.status == "completed" else "🔄" if order.status == "in_progress" else "⏳"
-        items_str = ", ".join(f"{i.sku}×{i.quantity}" for i in order.items)
-        st.markdown(
-            f'<div style="background:#1e293b;border:1px solid #334155;border-radius:6px;padding:0.6rem;margin-bottom:0.3rem;">'
-            f'<span style="color:#f1f5f9;">{emoji} <strong>{order.id}</strong></span> '
-            f'<span style="color:#64748b;font-size:0.8rem;">({items_str})</span>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
+@st.cache_data(show_spinner=False)
+def _load_scene(path: Path) -> WarehouseSceneConfig:
+    return load_scene_config(path)
 
 
-# ─── Row 3: Charts ───────────────────────────────────────────────────────────
+def _phase_title(phase: RobotPhase | str) -> str:
+    value = phase.value if isinstance(phase, RobotPhase) else phase
+    return value.replace("_", " ").title()
 
-st.markdown('<div class="section-header">📊 Telemetry</div>', unsafe_allow_html=True)
 
-col_battery, col_temp = st.columns(2)
-
-with col_battery:
-    st.plotly_chart(render_robot_battery_chart(warehouse), use_container_width=True, key="battery_chart")
-
-with col_temp:
-    st.plotly_chart(render_temperature_gauge(warehouse), use_container_width=True, key="temp_gauge")
-
-# Time-series history
-col_hist1, col_hist2 = st.columns(2)
-
-with col_hist1:
-    st.plotly_chart(
-        render_sensor_history(st.session_state.history, "avg_battery", "Avg Battery Over Time", "%"),
-        use_container_width=True, key="battery_hist",
-    )
-
-with col_hist2:
-    st.plotly_chart(
-        render_sensor_history(st.session_state.history, "power_kw", "Power Consumption", "kW"),
-        use_container_width=True, key="power_hist",
+def _order_for_shelf(scene: WarehouseSceneConfig, shelf_id: str, order_id: str, sku: str, quantity: int) -> WorkflowOrder:
+    shelf = next((item for item in scene.shelves if item.id == shelf_id), scene.shelves[0])
+    return WorkflowOrder(
+        order_id=order_id,
+        sku=sku,
+        quantity=quantity,
+        item_position=(shelf.position[0], shelf.position[1], shelf.position[2]),
     )
 
 
-# ─── Row 4: AI Decision Panel ────────────────────────────────────────────────
+def _reset_runtime(scene: WarehouseSceneConfig) -> None:
+    st.session_state.engine = SimulationEngine(
+        order=_order_for_shelf(
+            scene,
+            st.session_state.selected_shelf,
+            st.session_state.order_id,
+            st.session_state.sku,
+            int(st.session_state.quantity),
+        ),
+        movement_speed=float(st.session_state.movement_speed),
+        phase_duration=float(st.session_state.phase_duration),
+    )
+    st.session_state.battery = 100.0
+    st.session_state.trail_2d = []
+    st.session_state.trail_3d = []
+    st.session_state.events = [f"Workflow reset to {_phase_title(st.session_state.engine.state.phase)}."]
+    st.session_state.last_position = st.session_state.engine.state.position
 
-st.markdown('<div class="section-header">🧠 AI Decision Engine</div>', unsafe_allow_html=True)
 
-col_tasks, col_supervisor = st.columns(2)
-
-with col_tasks:
-    st.markdown("#### 📋 Planner Tasks")
-    tasks = generate_planner_tasks(warehouse)
-    if tasks:
-        df_tasks = pd.DataFrame(tasks)
-        st.dataframe(
-            df_tasks,
-            column_config={
-                "id": "Task ID",
-                "action": "Action",
-                "target": "Target",
-                "order": "Order",
-                "priority": st.column_config.NumberColumn("Priority", format="%d"),
-                "status": "Status",
-            },
-            use_container_width=True,
-            hide_index=True,
+def _ensure_session_state(scene: WarehouseSceneConfig) -> None:
+    if "engine" not in st.session_state:
+        st.session_state.order_id = "ORD-001"
+        st.session_state.sku = "BOX-A1"
+        st.session_state.quantity = 1
+        st.session_state.selected_shelf = scene.shelves[2].id if len(scene.shelves) >= 3 else scene.shelves[0].id
+        st.session_state.movement_speed = 2.6
+        st.session_state.phase_duration = 0.9
+        st.session_state.playing = True
+        st.session_state.loop_workflow = False
+        st.session_state.auto_refresh_seconds = 1.0
+        st.session_state.battery = 100.0
+        st.session_state.events = ["Simulation started in standalone mode."]
+        st.session_state.trail_2d = []
+        st.session_state.trail_3d = []
+        st.session_state.engine = SimulationEngine(
+            order=_order_for_shelf(
+                scene,
+                st.session_state.selected_shelf,
+                st.session_state.order_id,
+                st.session_state.sku,
+                int(st.session_state.quantity),
+            ),
+            movement_speed=float(st.session_state.movement_speed),
+            phase_duration=float(st.session_state.phase_duration),
         )
-    else:
-        st.info("No pending tasks — all orders completed! 🎉")
+        st.session_state.last_position = st.session_state.engine.state.position
 
-with col_supervisor:
-    st.markdown("#### 🔍 Supervisor Report")
-    report = run_supervisor_evaluation(warehouse)
-    formatted = format_supervisor_report(report)
 
-    if formatted["alerts"]:
-        for alert in formatted["alerts"]:
-            st.warning(f"⚠️ {alert}")
-    else:
-        st.success("✅ All systems healthy — no alerts")
+def _advance_simulation() -> WorkflowState:
+    engine: SimulationEngine = st.session_state.engine
+    previous_state = engine.state
+    state = engine.tick(1.0)
 
-    if formatted["actions"]:
-        st.markdown("**Recovery Actions:**")
-        df_actions = pd.DataFrame(formatted["actions"])
-        st.dataframe(
-            df_actions,
-            column_config={
-                "action": "Action",
-                "target": "Target Agent",
-                "task": "Task ID",
-                "reason": "Reason",
-            },
-            use_container_width=True,
-            hide_index=True,
+    if state.phase != previous_state.phase:
+        st.session_state.events.append(
+            f"Phase change: {_phase_title(previous_state.phase)} → {_phase_title(state.phase)}"
         )
 
-    st.markdown("**Healthy Agents:**")
-    for agent in formatted["healthy_agents"]:
-        st.markdown(f"🟢 `{agent}`")
+    previous_position = st.session_state.last_position
+    current_position = state.position
+    distance = math.dist(previous_position, current_position)
+    drain = 0.08 + distance * 0.9 + state.phase_progress * 0.05
+    st.session_state.battery = max(18.0, round(st.session_state.battery - drain, 2))
+
+    st.session_state.trail_2d.append((current_position[0], current_position[1]))
+    st.session_state.trail_3d.append(current_position)
+    st.session_state.trail_2d = st.session_state.trail_2d[-250:]
+    st.session_state.trail_3d = st.session_state.trail_3d[-50:]
+    st.session_state.last_position = current_position
+
+    if state.cycle_complete and not any("Workflow complete" in event for event in st.session_state.events):
+        st.session_state.events.append("Workflow complete: robot reached the shipping zone.")
+
+    return state
 
 
-# ─── Row 5: Event Log ────────────────────────────────────────────────────────
+def _sidebar(scene: WarehouseSceneConfig) -> None:
+    with st.sidebar:
+        st.markdown("## Controls")
+        st.toggle("Auto play", key="playing")
+        st.toggle("Loop workflow", key="loop_workflow")
+        st.slider("Refresh interval (sec)", 0.2, 2.5, key="auto_refresh_seconds", step=0.1)
+        st.slider("Movement speed", 1.0, 6.0, key="movement_speed", step=0.1)
+        st.slider("Phase duration (sec)", 0.4, 2.5, key="phase_duration", step=0.1)
+        st.selectbox("Item shelf", [shelf.id for shelf in scene.shelves], key="selected_shelf")
+        st.text_input("Order ID", key="order_id")
+        st.text_input("SKU", key="sku")
+        st.number_input("Quantity", min_value=1, max_value=99, step=1, key="quantity")
 
-st.markdown('<div class="section-header">📝 Event Log</div>', unsafe_allow_html=True)
+        if st.button("Restart workflow", width="stretch", type="primary"):
+            _reset_runtime(scene)
+            st.rerun()
 
-events = st.session_state.events_log
-if events:
-    log_html = "<br>".join(f"[tick {sim.tick_count}] {e}" for e in reversed(events[-20:]))
-    st.markdown(f'<div class="event-log">{log_html}</div>', unsafe_allow_html=True)
-else:
+        if st.button("Step once", width="stretch"):
+            st.session_state.playing = False
+            _advance_simulation()
+            st.rerun()
+
+        if st.button("Reset view", width="stretch"):
+            _reset_runtime(scene)
+            st.rerun()
+
+        st.divider()
+        st.caption("Standalone mode only. No Isaac Sim required.")
+
+
+def _render_runtime(scene: WarehouseSceneConfig) -> None:
+    state = st.session_state.engine.state
+    if st.session_state.playing and not state.cycle_complete:
+        state = _advance_simulation()
+    elif state.cycle_complete and st.session_state.loop_workflow and st.session_state.playing:
+        _reset_runtime(scene)
+        state = _advance_simulation()
+
     st.markdown(
-        '<div class="event-log">No events yet — click "Step Simulation" or enable auto-refresh.</div>',
+        """
+        <div class="main-title">
+            <h1>WarehouseMind — 2D / 3D Robot Workflow Monitor</h1>
+            <p>Standalone warehouse simulation with a synchronized floor plan, 3D room, workflow tracker, and event timeline.</p>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 
-# ─── Auto-refresh ────────────────────────────────────────────────────────────
+    metric_cols = st.columns(4)
+    metric_cols[0].markdown(
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Phase</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{_phase_title(state.phase)}</div></div>',
+        unsafe_allow_html=True,
+    )
+    metric_cols[1].markdown(
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Progress</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{state.progress * 100.0:.0f}%</div></div>',
+        unsafe_allow_html=True,
+    )
+    metric_cols[2].markdown(
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Battery</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{st.session_state.battery:.1f}%</div></div>',
+        unsafe_allow_html=True,
+    )
+    metric_cols[3].markdown(
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Cycle</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{"Done" if state.cycle_complete else "Running"}</div></div>',
+        unsafe_allow_html=True,
+    )
 
-if auto_refresh:
-    time.sleep(refresh_rate)
-    st.rerun()
+    top_left, top_right = st.columns(2, gap="large")
+    with top_left:
+        st.markdown('<div class="panel-shell">', unsafe_allow_html=True)
+        st.plotly_chart(
+            render_warehouse_map(scene, state, trail=st.session_state.trail_2d),
+            width="stretch",
+            config={"displayModeBar": False},
+        )
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    with top_right:
+        st.markdown('<div class="panel-shell">', unsafe_allow_html=True)
+        st.plotly_chart(
+            render_warehouse_3d(scene, state, trail=st.session_state.trail_3d),
+            use_container_width=True,
+            theme=None, # THÊM DÒNG NÀY
+            config={"displayModeBar": False},
+        )
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    bottom_left, bottom_right = st.columns([1.05, 0.95], gap="large")
+    with bottom_left:
+        st.markdown(render_workflow_panel(state, st.session_state.battery), unsafe_allow_html=True)
+    with bottom_right:
+        st.markdown(
+            '<div class="timeline-shell"><div style="color:#f8fafc;font-weight:800;font-size:1rem;margin-bottom:0.45rem;">Event Timeline</div>'
+            f'{render_event_timeline(st.session_state.events[-12:])}</div>',
+            unsafe_allow_html=True,
+        )
+
+
+def main() -> None:
+    scene = _load_scene(SCENE_PATH)
+    _ensure_session_state(scene)
+    _sidebar(scene)
+
+    runtime_view = st.fragment(_render_runtime, run_every=float(st.session_state.auto_refresh_seconds))
+    runtime_view(scene)
+
+
+if __name__ == "__main__":
+    main()

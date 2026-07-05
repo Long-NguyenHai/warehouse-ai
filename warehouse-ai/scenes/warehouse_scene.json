@@ -1,0 +1,30 @@
+{
+  "floor": {"width": 30.0, "length": 20.0, "wall_height": 3.0},
+  "zones": [
+    {"id": "receiving", "name": "Receiving", "bounds": [0.0, 0.0, 6.0, 20.0], "color": [0.13, 0.77, 0.37]},
+    {"id": "storage", "name": "Storage", "bounds": [6.0, 0.0, 20.0, 20.0], "color": [0.23, 0.51, 0.96]},
+    {"id": "packing", "name": "Packing", "bounds": [20.0, 0.0, 25.0, 10.0], "color": [0.96, 0.62, 0.04]},
+    {"id": "labeling", "name": "Labeling", "bounds": [20.0, 10.0, 25.0, 20.0], "color": [0.66, 0.33, 0.97]},
+    {"id": "shipping", "name": "Shipping", "bounds": [25.0, 0.0, 30.0, 20.0], "color": [0.94, 0.27, 0.27]}
+  ],
+  "shelves": [
+    {"id": "S-001", "position": [9.0, 4.0, 1.0], "size": [1.0, 4.0, 2.0]},
+    {"id": "S-002", "position": [12.0, 4.0, 1.0], "size": [1.0, 4.0, 2.0]},
+    {"id": "S-003", "position": [15.0, 4.0, 1.0], "size": [1.0, 4.0, 2.0]},
+    {"id": "S-004", "position": [18.0, 4.0, 1.0], "size": [1.0, 4.0, 2.0]},
+    {"id": "S-005", "position": [9.0, 12.0, 1.0], "size": [1.0, 4.0, 2.0]},
+    {"id": "S-006", "position": [12.0, 12.0, 1.0], "size": [1.0, 4.0, 2.0]},
+    {"id": "S-007", "position": [15.0, 12.0, 1.0], "size": [1.0, 4.0, 2.0]},
+    {"id": "S-008", "position": [18.0, 12.0, 1.0], "size": [1.0, 4.0, 2.0]}
+  ],
+  "robot": {
+    "type": "carter",
+    "asset_path": "NVIDIA/Carter/carter_v1.usd",
+    "start_position": [3.0, 10.0, 0.0]
+  },
+  "stations": {
+    "packing": [22.0, 7.0, 0.0],
+    "labeling": [22.0, 13.0, 0.0],
+    "shipping": [27.5, 10.0, 0.0]
+  }
+}

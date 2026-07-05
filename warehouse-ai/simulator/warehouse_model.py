@@ -45,6 +45,7 @@ class RobotState:
     status: str  # idle, moving, picking, charging, error
     temperature: float  # Celsius
     speed: float  # m/s
+    phase: str = "idle"
     current_task: str | None = None
     payload_weight: float = 0.0
 
