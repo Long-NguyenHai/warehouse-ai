@@ -1,0 +1,47 @@
+--- PAGE 1 ---
+📝 Homework Assignment 1: Comparing and Prototyping with Digital Twin Platforms 
+🎯 Objective: 
+Compare two Digital Twin platforms based on technical capabilities, application 
+domains, integration options, and ease of use. They will then build 
+and demonstrate a 
+basic Digital Twin prototype using one of the platforms. 
+📦 Assignment Components: 
+Part A: Comparative Analysis (40%) 
+Choose any two Digital Twin platforms (from the list below or others you ﬁnd) and 
+compare them in the following aspects: 
+Category What to Evaluate 
+Target Industry Which sectors is it designed for (e.g., healthcare, 
+manufacturing)? 
+Simulation Capabilities Does it support physics-based, data-driven, hybrid 
+modeling? 
+Modeling Language or 
+Tools 
+What modeling tools (e.g., Modelica, CAD, custom UI) are 
+used? 
+Integration with 
+IoT/Cloud 
+Can it connect to real sensors or cloud platforms (e.g., 
+Azure, AWS)? 
+Ease of Use Learning curve, documentation, GUI availability 
+Openness / Cost Is it open-source, freemium, academic licensed, or 
+commercial? 
+Community / Support Is there good documentation, forums, or active support? 
+📌 Deliverable: A 2–3 page comparison report or slide deck. 
+Part B: Build a Small Digital Twin Prototype (60%) 
+Using one of the platforms you compared, create a simple Digital Twin prototype. This 
+can be: 
+• A room temperature control system using a simulated sensor and setpoint
+logic
+• A machine health twin using random telemetry data (e.g., vibration,
+temperature, speed)
+• A smart building room occupancy simulation
+• A vehicle monitoring twin (e.g., speed, fuel, GPS simulator)
+• Or any system with real-time inputs, virtual representation, and decision
+output
+You can use pre-recorded/simulated data. 
+📌 Deliverables: 
+• A brief description of your model and assumptions (1–2 pages)
+Due Date: 5 Jul 2026
+--- PAGE 2 ---
+• Screenshot(s) or screen recording of the working model   
+💡 Suggested Digital Twin Platforms for Exploration Students are allowed to use other platforms, but here are some widely used and accessible ones: Platform Type Access Best For PTC ThingWorx Commercial (free trial) Web Industrial IoT, connected products Azure Digital Twins Cloud-native Azure student account Smart buildings, space graphs AWS IoT TwinMaker Cloud-native AWS Free Tier Asset visualization, industrial Ansys Twin Builder Commercial License (can use demo) Engineering physics-based simulation Siemens MindSphere Commercial Free trial or edu access Industrial & predictive maintenance Altair Twin Activate Commercial (edu version) Trial available Multiphysics and systems AnyLogic Personal Freemium Desktop Logistics, healthcare, agent-based systems OpenModelica Open Source Desktop Systems modeling (Modelica) MATLAB/Simulink Licensed (student version available) Desktop Mechatronic systems, control systems Autodesk Tandem Freemium Web BIM / smart buildings TwinCAT / BeckhoX Industrial / PLC Hardware required Manufacturing, embedded systems Unity with IoT Plugins Game engine + plugins Desktop AR/VR twin visualizations ThingSpeak + MATLAB IoT + analytics Web Sensor integration and dashboards  

@@ -1,29 +1,31 @@
 # Homework Assignment 1 — Part A: Comparative Analysis
 
-## NVIDIA Isaac Sim vs AnyLogic Personal Learning Edition
+## AnyLogic PLE vs Custom Python/Streamlit Digital Twin Stack
 
-**Student:** Nguyen Hai Long - 1010056
+**Student:** Nguyen Hai Long - 1010056  
 **Date:** July 5, 2026
 
 ---
 
 ## 1. Introduction
 
-This report compares two Digital Twin platforms — **NVIDIA Isaac Sim** and **AnyLogic Personal Learning Edition (PLE)** — across seven criteria defined by the assignment. Both platforms are highly relevant to warehouse and logistics operations, but they approach Digital Twin modeling from fundamentally different paradigms.
+This report compares two practical digital-twin options for a warehouse workflow prototype: **AnyLogic Personal Learning Edition (PLE)** and a **custom Python/Streamlit digital twin stack**. The comparison is anchored on the current project, **WarehouseMind**, which now runs as a standalone browser-based workflow twin with simulated inputs, 2D/3D visual representation, and decision output.
+
+AnyLogic PLE is a mature off-the-shelf simulation platform used widely in operations research, logistics, and supply-chain modeling. The Python/Streamlit stack is a code-first, lightweight stack built from open-source components such as Python, Streamlit, Plotly, and a custom workflow engine. It is not a commercial platform, but it is a realistic option for project-specific digital twins where the UI, data flow, and state machine must be tailored to one workflow.
 
 ---
 
 ## 2. Comparison Table
 
-| Criteria | NVIDIA Isaac Sim 6.0 | AnyLogic PLE |
+| Criteria | AnyLogic PLE | Custom Python/Streamlit Digital Twin Stack |
 |---|---|---|
-| **Target Industry** | Robotics, Warehouse Automation, Manufacturing, Autonomous Vehicles | Logistics, Supply Chain, Healthcare, Manufacturing, Pedestrian Simulation |
-| **Simulation Capabilities** | **Physics-based** (NVIDIA PhysX 5), photorealistic rendering (RTX ray tracing), synthetic data generation | **Hybrid**: Agent-based + Discrete-event + System Dynamics modeling combined in one environment |
-| **Modeling Language/Tools** | Python API, USD (Universal Scene Description), OmniGraph visual scripting, ROS 2 integration | GUI drag-and-drop visual modeling, Java for custom logic, GIS map integration, CAD import |
-| **IoT/Cloud Integration** | NVIDIA Omniverse Cloud, Isaac ROS bridge for real robot telemetry, REST/WebSocket APIs | AnyLogic Cloud for web-based execution, REST API, database connectors (SQL, Excel), MQTT for IoT |
-| **Ease of Use** | **Steep learning curve** — requires Python fluency, GPU programming knowledge, Linux preferred. Strong documentation but fragmented across Omniverse/Isaac/ROS ecosystems. | **Moderate learning curve** — visual modeling with drag-and-drop. Extensive tutorials, built-in examples. Students can build models in hours. |
-| **Openness / Cost** | Isaac Sim: **Free** download. Omniverse Cloud: paid enterprise plans. Open-source Isaac Lab for RL training. Requires NVIDIA RTX GPU (hardware cost). | PLE: **Free** for learning (limited model size). Professional: ~$15,000/year. Academic: free university license available. No special hardware required. |
-| **Community / Support** | NVIDIA Developer Forums, GitHub (Isaac Lab), NGC container catalog, NVIDIA technical blog. Growing but specialized community. | Active community forum, extensive YouTube tutorials, textbook integration (Borshchev), annual AnyLogic Conference. Mature and well-documented. |
+| **Target Industry** | Logistics, supply chain, healthcare, manufacturing, pedestrian and traffic simulation | Project-specific warehouse workflows, rapid prototyping, internal dashboards, education |
+| **Simulation Capabilities** | Hybrid simulation: agent-based, discrete-event, and system dynamics in one environment | Code-driven simulation with custom state machines, event loops, simulated telemetry, and time-based UI updates |
+| **Modeling Language or Tools** | Visual drag-and-drop model editor, Java for custom logic, GIS and database integrations | Python modules, Streamlit UI, Plotly charts, custom dataclasses, JSON/CSV data exchange |
+| **Integration with IoT/Cloud** | REST connectors, database connectors, cloud publishing via AnyLogic Cloud, MQTT support | Easy integration with files, REST APIs, MQTT, WebSocket, and Python-based data pipelines; cloud support depends on what is coded |
+| **Ease of Use** | Moderate learning curve; visual modeling is accessible, but advanced logic still requires learning the toolchain | Easy for Python users; no special modeling IDE, but more engineering work is needed to build UI, simulation, and persistence from scratch |
+| **Openness / Cost** | Freemium desktop PLE for learning; professional and academic licenses available; closed-source product | Open-source stack built from Python ecosystem components; low cost, but requires developer effort and maintenance |
+| **Community / Support** | Mature community, official documentation, tutorials, and many logistics examples | Large Python ecosystem and strong documentation for individual libraries, but no single integrated digital-twin community |
 
 ---
 
@@ -31,67 +33,66 @@ This report compares two Digital Twin platforms — **NVIDIA Isaac Sim** and **A
 
 ### 3.1 Target Industry
 
-**Isaac Sim** excels in robotics-centric Digital Twins where accurate physics simulation of robot kinematics, collision detection, and sensor modeling (LiDAR, cameras) is critical. It is the platform of choice for warehouse automation companies deploying AMRs (Autonomous Mobile Robots) like NVIDIA's own Nova Carter platform.
+**AnyLogic PLE** is designed for operations research and business process simulation. It is especially strong in logistics, supply-chain planning, queuing systems, and warehouse flow analysis. The platform is useful when the goal is to evaluate throughput, resource utilization, bottlenecks, and process timing.
 
-**AnyLogic** targets operations research and supply chain modeling. Its agent-based modeling paradigm makes it ideal for simulating warehouse worker flows, order fulfillment processes, inventory dynamics, and logistics networks at a higher abstraction level.
+The **Python/Streamlit stack** is more suitable for a project-specific digital twin. In the current WarehouseMind prototype, it models a warehouse workflow with a single robot, a fixed floor layout, and live UI feedback. This makes it ideal for a university prototype where the model must be shaped around one exact use case instead of a general modeling environment.
 
 ### 3.2 Simulation Capabilities
 
-Isaac Sim provides **sub-millimeter physics accuracy** through PhysX 5, enabling realistic robot grasping, conveyor belt interactions, and collision dynamics. The RTX renderer produces photorealistic synthetic camera images that can be used to train computer vision models (domain randomization).
+AnyLogic provides mature hybrid simulation features. A model can combine agent-based behavior, discrete-event process flow, and system dynamics inside one workspace. That is valuable when a warehouse model needs both macro-level throughput analysis and micro-level agent behavior.
 
-AnyLogic combines three simulation paradigms in one tool — a capability no other commercial platform matches. For warehouse modeling, this means you can simulate individual worker agents (agent-based), conveyor throughput (discrete-event), and seasonal demand patterns (system dynamics) in a single model.
+The Python stack uses a custom workflow engine instead. In WarehouseMind, the robot advances through seven phases: receive order, confirm item, find location, pick, pack, label, and move to shipping. The engine updates progress, target position, phase completion, and cycle status in code. This approach is simpler and easier to adapt, but it does not provide the built-in breadth of AnyLogic.
 
-### 3.3 Modeling Language / Tools
+### 3.3 Modeling Language or Tools
 
-Isaac Sim uses **USD** (Universal Scene Description) — Pixar's open-source scene format — as its native representation. Models are built programmatically via Python or visually using OmniGraph. This approach gives maximum control but demands software engineering skills.
+AnyLogic is visual first. Most warehouse models can be assembled by placing libraries on a canvas, configuring flows, and writing Java only for custom behavior.
 
-AnyLogic's visual environment allows users to construct models by dragging library elements (conveyors, forklifts, racks) onto a canvas and connecting them with logic flows. Custom behavior is written in Java, but many models require no code at all.
+The Python/Streamlit stack is code first. The current project uses Python dataclasses for the warehouse model, a workflow state machine for robot behavior, Plotly for 2D and 3D rendering, and Streamlit for the web dashboard. This gives full control over the UI and data structures, but the developer must implement more pieces manually.
 
-### 3.4 IoT / Cloud Integration
+### 3.4 Integration with IoT / Cloud
 
-Isaac Sim integrates tightly with **ROS 2** (Robot Operating System), allowing a Digital Twin to receive live telemetry from physical robots and send commands back — a true closed-loop Digital Twin. NVIDIA's Omniverse Cloud enables collaborative multi-user editing of 3D scenes.
+AnyLogic supports external data sources and cloud deployment, which is useful for cloud-hosted simulation and live operational data feeds.
 
-AnyLogic Cloud lets users publish models as web applications accessible via browser. Its database connectors can pull real operational data (from SQL, Excel, or REST APIs), and MQTT support enables IoT sensor integration for live dashboard scenarios.
+The Python stack can integrate with IoT or cloud services just as well, but only through the components the developer adds. In practice, this makes the stack flexible rather than opinionated. For WarehouseMind, the project already uses JSON state exchange and can be extended to REST, MQTT, or database-backed pipelines later.
 
 ### 3.5 Ease of Use
 
-**Isaac Sim** has a **steep learning curve**. Setting up requires installing NVIDIA Omniverse Launcher, configuring GPU drivers, and understanding the USD scene graph model. The Python API is powerful but verbose. Documentation spans multiple sites (Omniverse, Isaac Sim, Isaac Lab, ROS), making it hard for beginners to find the right guide.
+AnyLogic is easier for non-programmers because it offers a graphical interface and built-in modeling abstractions. However, learning the full platform still takes time, especially if the model grows complex.
 
-**AnyLogic PLE** is significantly **more accessible**. The software installs in minutes on any OS (Windows, macOS, Linux) without special hardware. The built-in example library covers common scenarios, and models can be built visually in 1–2 hours by following tutorial videos.
+Python/Streamlit is easier for users already comfortable with Python. The learning curve is lower at the language level, but the developer is responsible for building the full experience: simulation logic, rendering, refresh control, and state synchronization. For a small academic prototype, that trade-off is often acceptable.
 
-### 3.6 Cost
+### 3.6 Openness / Cost
 
-Isaac Sim itself is **free**, but it requires an NVIDIA RTX GPU (minimum RTX 2070, recommended RTX 4080+), which adds $400–$1600+ in hardware cost. Cloud-based execution via Omniverse Cloud is paid per usage.
+AnyLogic PLE is free for learning, but it is still a closed commercial platform with limits on model size and features. Professional use requires paid licensing.
 
-AnyLogic PLE is **free** but limits model complexity (number of agents, model size). The Professional license (~$15,000/year) removes all limits. Many universities provide free academic licenses.
+The Python stack is built from open-source tools. Python, Streamlit, Plotly, and supporting libraries can be used with little or no licensing cost. The downside is that the project owns the integration burden, testing, and maintenance.
 
-### 3.7 Community and Support
+### 3.7 Community / Support
 
-Isaac Sim benefits from NVIDIA's corporate backing — regular release cycles, professional documentation, and an active GitHub presence. However, the community is relatively niche (robotics engineers and researchers).
+AnyLogic has a mature, domain-specific support ecosystem. There are official tutorials, documentation, and many logistics-focused examples.
 
-AnyLogic has a **mature community** built over 20+ years. The official textbook by Andrei Borshchev, extensive YouTube channels, and annual conferences make it one of the most well-supported simulation platforms in education.
+Python has an enormous ecosystem, but support is distributed across many libraries. That is helpful for flexibility, but it means the developer must assemble a solution from multiple sources instead of relying on one integrated vendor platform.
 
 ---
 
 ## 4. Summary and Recommendation
 
-| Aspect | Best Choice |
+| Aspect | Better Option |
 |---|---|
-| Physics accuracy for robotics | **Isaac Sim** |
-| Quick prototype for logistics/supply chain | **AnyLogic** |
-| Visual modeling (non-programmers) | **AnyLogic** |
-| Computer vision / synthetic data | **Isaac Sim** |
-| Academic accessibility | **AnyLogic** (easier, no GPU needed) |
-| Production robot deployment | **Isaac Sim** (ROS 2 integration) |
+| Fast warehouse process modeling with built-in libraries | **AnyLogic PLE** |
+| Custom UI and project-specific behavior | **Python/Streamlit stack** |
+| Low-cost academic prototype | **Python/Streamlit stack** |
+| Mature simulation ecosystem | **AnyLogic PLE** |
+| Easy extension for this WarehouseMind workflow demo | **Python/Streamlit stack** |
 
-**For this assignment**, we chose **NVIDIA Isaac Sim** as the prototype platform because our project — WarehouseMind — is specifically designed for robotic warehouse automation with AI-driven decision making. Isaac Sim's physics engine and ROS 2 bridge provide the foundation for a production-grade Digital Twin, while we supplement the visualization layer with a Streamlit-based dashboard for real-time monitoring.
+For this assignment and the current WarehouseMind project, the **Python/Streamlit digital twin stack** is the better fit because the prototype needs a custom 7-step workflow, a web dashboard, and synchronized 2D/3D views in one controlled environment. AnyLogic PLE is still the stronger general-purpose simulation platform, but the Python stack gives more direct control over the exact workflow logic and interface required for this project.
 
 ---
 
 ## References
 
-1. NVIDIA Isaac Sim Documentation — https://docs.omniverse.nvidia.com/isaacsim/
-2. AnyLogic Help — https://anylogic.help/
-3. USD Specification — https://openusd.org/
-4. Borshchev, A. (2013). *The Big Book of Simulation Modeling*. AnyLogic.
-5. NVIDIA Technical Blog — https://developer.nvidia.com/blog/
+1. AnyLogic Help — https://anylogic.help/
+2. Streamlit Documentation — https://docs.streamlit.io/
+3. Plotly Python Documentation — https://plotly.com/python/
+4. Python Documentation — https://docs.python.org/
+5. WarehouseMind project source code in this repository
