@@ -13,11 +13,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from dataclasses import replace
 from dashboard.components.decision_panel import render_event_timeline
 from dashboard.components.warehouse_3d import render_warehouse_3d
 from dashboard.components.warehouse_map import render_warehouse_map
 from dashboard.components.workflow_panel import render_workflow_panel
-from simulator.robot_workflow import RobotPhase, SimulationEngine, WorkflowOrder, WorkflowState
+from simulator.robot_workflow import RobotPhase, SimulationEngine, WorkflowOrder, WorkflowState, ZONE_POSITIONS
 from simulator.scene_config import WarehouseSceneConfig, load_scene_config
 
 
@@ -126,6 +127,10 @@ def _reset_runtime(scene: WarehouseSceneConfig) -> None:
     st.session_state.trail_3d = []
     st.session_state.events = [f"Workflow reset to {_phase_title(st.session_state.engine.state.phase)}."]
     st.session_state.last_position = st.session_state.engine.state.position
+    st.session_state.cycle_time = 0.0
+    st.session_state.find_location_duration = 0.0
+    st.session_state.active_alerts = []
+    st.session_state.alert_history = []
 
 
 def _ensure_session_state(scene: WarehouseSceneConfig) -> None:
@@ -143,6 +148,11 @@ def _ensure_session_state(scene: WarehouseSceneConfig) -> None:
         st.session_state.events = ["Simulation started in standalone mode."]
         st.session_state.trail_2d = []
         st.session_state.trail_3d = []
+        st.session_state.cycle_time = 0.0
+        st.session_state.find_location_duration = 0.0
+        st.session_state.active_alerts = []
+        st.session_state.alert_history = []
+        st.session_state.force_stuck = False
         st.session_state.engine = SimulationEngine(
             order=_order_for_shelf(
                 scene,
@@ -159,8 +169,18 @@ def _ensure_session_state(scene: WarehouseSceneConfig) -> None:
 
 def _advance_simulation() -> WorkflowState:
     engine: SimulationEngine = st.session_state.engine
+    
+    # Sync settings dynamically
+    engine._movement_speed = float(st.session_state.movement_speed)
+    if st.session_state.get("force_stuck", False) and engine.state.phase == RobotPhase.FIND_LOCATION:
+        engine._phase_duration = 99999.0
+    else:
+        engine._phase_duration = float(st.session_state.phase_duration)
+
     previous_state = engine.state
     state = engine.tick(1.0)
+    
+    st.session_state.cycle_time += 1.0
 
     if state.phase != previous_state.phase:
         st.session_state.events.append(
@@ -171,7 +191,7 @@ def _advance_simulation() -> WorkflowState:
     current_position = state.position
     distance = math.dist(previous_position, current_position)
     drain = 0.08 + distance * 0.9 + state.phase_progress * 0.05
-    st.session_state.battery = max(18.0, round(st.session_state.battery - drain, 2))
+    st.session_state.battery = max(5.0, round(st.session_state.battery - drain, 2))
 
     st.session_state.trail_2d.append((current_position[0], current_position[1]))
     st.session_state.trail_3d.append(current_position)
@@ -181,6 +201,52 @@ def _advance_simulation() -> WorkflowState:
 
     if state.cycle_complete and not any("Workflow complete" in event for event in st.session_state.events):
         st.session_state.events.append("Workflow complete: robot reached the shipping zone.")
+
+    # Update find location duration
+    if state.phase == RobotPhase.FIND_LOCATION:
+        st.session_state.find_location_duration += 1.0
+    else:
+        st.session_state.find_location_duration = 0.0
+
+    # Rule 1 & Rule 2 & Decision Logic
+    battery_level = st.session_state.battery
+    active_alerts = []
+
+    # Rule 1 (Red Alert - Critical): Battery_Level < 15%
+    if battery_level < 15.0:
+        alert_msg = f"CRITICAL: Battery level is extremely low ({battery_level:.1f}%)!"
+        active_alerts.append({"level": "critical", "message": alert_msg})
+        if not any(alert_msg in log for log in st.session_state.alert_history):
+            st.session_state.alert_history.append(f"🔴 [{st.session_state.cycle_time:.0f}s] {alert_msg}")
+
+        # Decision Logic: Force phase to RETURN_TO_CHARGING
+        if state.phase != RobotPhase.RETURN_TO_CHARGING and not state.cycle_complete:
+            engine._state = replace(
+                engine._state,
+                phase=RobotPhase.RETURN_TO_CHARGING,
+                target_position=ZONE_POSITIONS[RobotPhase.RETURN_TO_CHARGING],
+                progress=0.0,
+                phase_progress=0.0,
+            )
+            state = engine._state
+            st.session_state.events.append("Decision Logic: Forcing phase to RETURN_TO_CHARGING due to low battery (<15%).")
+
+    # Rule 2 (Yellow Alert - Warning): Find Location > 5 seconds
+    if state.phase == RobotPhase.FIND_LOCATION and st.session_state.find_location_duration > 5.0:
+        alert_msg = f"WARNING: Robot stuck in 'Find Location' phase for {st.session_state.find_location_duration:.0f}s. Check path/obstacles!"
+        active_alerts.append({"level": "warning", "message": alert_msg})
+        if not any(alert_msg in log for log in st.session_state.alert_history):
+            st.session_state.alert_history.append(f"⚠️ [{st.session_state.cycle_time:.0f}s] {alert_msg}")
+
+    # Bonus: Battery Level < 10% -> Pause simulation
+    if battery_level < 10.0:
+        if st.session_state.playing:
+            st.session_state.playing = False
+            pause_msg = f"BONUS: Battery critical ({battery_level:.1f}% < 10%). Pausing simulation automatically!"
+            st.session_state.alert_history.append(f"🛑 [{st.session_state.cycle_time:.0f}s] {pause_msg}")
+            st.session_state.events.append(pause_msg)
+
+    st.session_state.active_alerts = active_alerts
 
     return state
 
@@ -212,6 +278,11 @@ def _sidebar(scene: WarehouseSceneConfig) -> None:
             st.rerun()
 
         st.divider()
+        st.markdown("## ⚙️ Homework 2 Simulation")
+        st.slider("Simulate Battery Level (%)", 0.0, 100.0, key="battery", step=1.0)
+        st.toggle("Force stuck in Find Location", key="force_stuck")
+
+        st.divider()
         st.caption("Standalone mode only. No Isaac Sim required.")
 
 
@@ -223,6 +294,75 @@ def _render_runtime(scene: WarehouseSceneConfig) -> None:
         _reset_runtime(scene)
         state = _advance_simulation()
 
+    # Rule checks on render (so it updates in real time on manual slider adjustments)
+    battery_level = st.session_state.battery
+    active_alerts = []
+
+    # Rule 1
+    if battery_level < 15.0:
+        alert_msg = f"CRITICAL: Battery level is extremely low ({battery_level:.1f}%)!"
+        active_alerts.append({"level": "critical", "message": alert_msg})
+        if not any(alert_msg in log for log in st.session_state.alert_history):
+            st.session_state.alert_history.append(f"🔴 [{st.session_state.cycle_time:.0f}s] {alert_msg}")
+
+        # Decision Logic: Force current Phase to RETURN_TO_CHARGING
+        if state.phase != RobotPhase.RETURN_TO_CHARGING and not state.cycle_complete:
+            st.session_state.engine._state = replace(
+                st.session_state.engine._state,
+                phase=RobotPhase.RETURN_TO_CHARGING,
+                target_position=ZONE_POSITIONS[RobotPhase.RETURN_TO_CHARGING],
+                progress=0.0,
+                phase_progress=0.0,
+            )
+            state = st.session_state.engine._state
+            st.session_state.events.append("Decision Logic: Forcing phase to RETURN_TO_CHARGING due to low battery (<15%).")
+
+    # Rule 2
+    if state.phase == RobotPhase.FIND_LOCATION and st.session_state.find_location_duration > 5.0:
+        alert_msg = f"WARNING: Robot stuck in 'Find Location' phase for {st.session_state.find_location_duration:.0f}s. Check path/obstacles!"
+        active_alerts.append({"level": "warning", "message": alert_msg})
+        if not any(alert_msg in log for log in st.session_state.alert_history):
+            st.session_state.alert_history.append(f"⚠️ [{st.session_state.cycle_time:.0f}s] {alert_msg}")
+
+    # Bonus: Battery Level < 10%
+    if battery_level < 10.0:
+        if st.session_state.playing:
+            st.session_state.playing = False
+            pause_msg = f"BONUS: Battery critical ({battery_level:.1f}% < 10%). Pausing simulation automatically!"
+            st.session_state.alert_history.append(f"🛑 [{st.session_state.cycle_time:.0f}s] {pause_msg}")
+            st.session_state.events.append(pause_msg)
+
+    st.session_state.active_alerts = active_alerts
+
+    # Set custom robot color for 2D/3D plots
+    if battery_level < 10.0:
+        robot_color = "#ef4444"  # Red
+    elif battery_level < 15.0:
+        robot_color = "#eab308"  # Yellow/Orange
+    else:
+        robot_color = "#38bdf8"  # Blue (normal)
+
+    # Calculate Robot Health Score (Bonus scoring/ranking system)
+    health_score = 100
+    if battery_level < 15.0:
+        health_score -= 50
+    elif battery_level < 20.0:
+        health_score -= 20
+        
+    if state.phase == RobotPhase.FIND_LOCATION and st.session_state.find_location_duration > 5.0:
+        health_score -= 30
+    elif st.session_state.find_location_duration > 0.0:
+        health_score -= int(min(st.session_state.find_location_duration * 4, 25))
+        
+    health_score = max(5, health_score)
+
+    if health_score >= 80:
+        score_color = "#22c55e" # Green
+    elif health_score >= 50:
+        score_color = "#eab308" # Yellow
+    else:
+        score_color = "#ef4444" # Red
+
     st.markdown(
         """
         <div class="main-title">
@@ -233,21 +373,38 @@ def _render_runtime(scene: WarehouseSceneConfig) -> None:
         unsafe_allow_html=True,
     )
 
-    metric_cols = st.columns(4)
+    # Display Active Alerts (Part B requirement)
+    if active_alerts:
+        for alert in active_alerts:
+            if alert["level"] == "critical":
+                st.error(f"🚨 {alert['message']}")
+            else:
+                st.warning(f"⚠️ {alert['message']}")
+
+    # Metrics Layout (Part A requirement: Battery_Level, Phase_Progress, Cycle_Time + Health Index)
+    metric_cols = st.columns(6)
     metric_cols[0].markdown(
         f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Phase</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{_phase_title(state.phase)}</div></div>',
         unsafe_allow_html=True,
     )
     metric_cols[1].markdown(
-        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Progress</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{state.progress * 100.0:.0f}%</div></div>',
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Phase Progress</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{state.phase_progress * 100.0:.0f}%</div></div>',
         unsafe_allow_html=True,
     )
     metric_cols[2].markdown(
-        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Battery</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{st.session_state.battery:.1f}%</div></div>',
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Total Progress</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{state.progress * 100.0:.0f}%</div></div>',
         unsafe_allow_html=True,
     )
     metric_cols[3].markdown(
-        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Cycle</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{"Done" if state.cycle_complete else "Running"}</div></div>',
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Battery Level</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{st.session_state.battery:.1f}%</div></div>',
+        unsafe_allow_html=True,
+    )
+    metric_cols[4].markdown(
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Health Index</div><div style="font-size:1.25rem;font-weight:800;color:{score_color};">{health_score} / 100</div></div>',
+        unsafe_allow_html=True,
+    )
+    metric_cols[5].markdown(
+        f'<div class="metric-shell"><div style="color:#94a3b8;font-size:0.78rem;">Cycle Time</div><div style="font-size:1.25rem;font-weight:800;color:#f8fafc;">{st.session_state.cycle_time:.0f}s ({"Done" if state.cycle_complete else "Running"})</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -255,7 +412,7 @@ def _render_runtime(scene: WarehouseSceneConfig) -> None:
     with top_left:
         st.markdown('<div class="panel-shell">', unsafe_allow_html=True)
         st.plotly_chart(
-            render_warehouse_map(scene, state, trail=st.session_state.trail_2d),
+            render_warehouse_map(scene, state, trail=st.session_state.trail_2d, robot_color=robot_color),
             width="stretch",
             config={"displayModeBar": False},
         )
@@ -264,9 +421,9 @@ def _render_runtime(scene: WarehouseSceneConfig) -> None:
     with top_right:
         st.markdown('<div class="panel-shell">', unsafe_allow_html=True)
         st.plotly_chart(
-            render_warehouse_3d(scene, state, trail=st.session_state.trail_3d),
+            render_warehouse_3d(scene, state, trail=st.session_state.trail_3d, robot_color=robot_color),
             use_container_width=True,
-            theme=None, # THÊM DÒNG NÀY
+            theme=None,
             config={"displayModeBar": False},
         )
         st.markdown("</div>", unsafe_allow_html=True)
@@ -280,6 +437,20 @@ def _render_runtime(scene: WarehouseSceneConfig) -> None:
             f'{render_event_timeline(st.session_state.events[-12:])}</div>',
             unsafe_allow_html=True,
         )
+        st.markdown("<div style='margin-top: 1rem;'></div>", unsafe_allow_html=True)
+        
+        # Display Alert History (Part B requirement: "lưu vết" các alert)
+        alert_history = st.session_state.get("alert_history", [])
+        alert_history_html = "".join(f"<div style='margin-bottom:0.35rem;font-size:0.88rem;color:#f8fafc;'>{item}</div>" for item in reversed(alert_history[-10:]))
+        if not alert_history_html:
+            alert_history_html = "<div style='color:#64748b;font-size:0.88rem;'>No alerts recorded.</div>"
+            
+        st.markdown(
+            f'<div class="timeline-shell"><div style="color:#f8fafc;font-weight:800;font-size:1rem;margin-bottom:0.45rem;">⚠️ Alert History Log</div>'
+            f'<div style="max-height:160px;overflow-y:auto;line-height:1.4;">{alert_history_html}</div></div>',
+            unsafe_allow_html=True,
+        )
+
 
 
 def main() -> None:

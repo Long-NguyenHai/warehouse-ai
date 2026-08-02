@@ -28,6 +28,7 @@ def render_warehouse_map(
     scene: WarehouseSceneConfig,
     state: WorkflowState,
     trail: Sequence[tuple[float, float]] | None = None,
+    robot_color: str = "#38bdf8",
 ) -> go.Figure:
     """Render a 2D bird's-eye view of the room, shelves, robot trail and target."""
     fig = go.Figure()
@@ -68,7 +69,7 @@ def render_warehouse_map(
             x=[robot_x],
             y=[robot_y],
             mode="markers+text",
-            marker=dict(size=18, color="#38bdf8", line=dict(color="#e2e8f0", width=2)),
+            marker=dict(size=18, color=robot_color, line=dict(color="#e2e8f0", width=2)),
             text=[state.phase.value.replace("_", " ").title()],
             textposition="top center",
             name="Robot",

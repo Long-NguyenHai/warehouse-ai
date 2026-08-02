@@ -28,6 +28,7 @@ def render_warehouse_3d(
     scene: WarehouseSceneConfig,
     state: WorkflowState,
     trail: Sequence[tuple[float, float, float]] | None = None,
+    robot_color: str = "#38bdf8",
 ) -> go.Figure:
     """Render the room, shelves, stations, robot, target and trail in 3D."""
     fig = go.Figure()
@@ -72,7 +73,7 @@ def render_warehouse_3d(
             y=[robot[1]],
             z=[robot[2] + 0.2],
             mode="markers+text",
-            marker=dict(size=10, color="#38bdf8", symbol="circle"),
+            marker=dict(size=10, color=robot_color, symbol="circle"),
             text=[state.phase.value.replace("_", " ").title()],
             textposition="top center",
             name="Robot",

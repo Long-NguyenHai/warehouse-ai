@@ -18,6 +18,7 @@ class RobotPhase(str, Enum):
     LABEL = "label"
     MOVE_TO_SHIPPING = "move_to_shipping"
     IDLE = "idle"
+    RETURN_TO_CHARGING = "return_to_charging_station"
 
 
 WORKFLOW_PHASES: tuple[RobotPhase, ...] = (
@@ -37,6 +38,7 @@ ZONE_POSITIONS: dict[RobotPhase, Position3D] = {
     RobotPhase.LABEL: (22.0, 13.0, 0.0),
     RobotPhase.MOVE_TO_SHIPPING: (27.5, 10.0, 0.0),
     RobotPhase.IDLE: (27.5, 10.0, 0.0),
+    RobotPhase.RETURN_TO_CHARGING: (3.0, 2.0, 0.0),
 }
 
 
